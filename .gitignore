@@ -22,5 +22,5 @@ build/
 tsconfig.tsbuildinfo
 
 # Prisma
-prisma/dev.db
-prisma/dev.db-journal
+prisma/*.db
+prisma/*.db-journal
