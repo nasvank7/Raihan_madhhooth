@@ -1,0 +1,170 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id          String   @id @default(cuid())
+  name        String
+  email       String   @unique
+  password    String
+  role        String   @default("CASHIER") // SUPER_ADMIN, MANAGER, CASHIER
+  phone       String?
+  isActive    Boolean  @default(true)
+  permissions String   @default("") // JSON array of granted permissions, empty = role defaults
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  bills       Bill[]
+  activityLogs ActivityLog[]
+}
+
+model Category {
+  id          String    @id @default(cuid())
+  name        String    @unique
+  description String?
+  isActive    Boolean   @default(true)
+  sortOrder   Int       @default(0)
+  createdAt   DateTime  @default(now())
+  products    Product[]
+}
+
+model Product {
+  id          String     @id @default(cuid())
+  name        String
+  nameML      String?    // Malayalam name
+  description String?
+  price       Float
+  gstPercent  Float      @default(5.0)
+  gstInclusive Boolean  @default(true)
+  categoryId  String?
+  category    Category?  @relation(fields: [categoryId], references: [id])
+  image       String?
+  sku         String?    @unique
+  isActive    Boolean    @default(true)
+  sortOrder   Int        @default(0)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  billItems   BillItem[]
+  inventoryItems InventoryItem[]
+}
+
+model Customer {
+  id            String   @id @default(cuid())
+  name          String
+  mobile        String?  @unique
+  address       String?
+  email         String?
+  loyaltyPoints Int      @default(0)
+  totalOrders   Int      @default(0)
+  totalSpending Float    @default(0)
+  notes         String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  bills         Bill[]
+}
+
+model Bill {
+  id             String     @id @default(cuid())
+  billNumber     String     @unique
+  date           DateTime   @default(now())
+  customerId     String?
+  customer       Customer?  @relation(fields: [customerId], references: [id])
+  customerName   String?
+  customerMobile String?
+  cashierId      String
+  cashier        User       @relation(fields: [cashierId], references: [id])
+  items          BillItem[]
+  subtotal       Float
+  discountType   String?    // PERCENTAGE or FIXED
+  discountValue  Float      @default(0)
+  discountAmount Float      @default(0)
+  cgst           Float      @default(0)
+  sgst           Float      @default(0)
+  igst           Float      @default(0)
+  totalGst       Float      @default(0)
+  roundOff       Float      @default(0)
+  grandTotal     Float
+  paymentMethod  String     @default("CASH") // CASH, UPI, CARD, SPLIT
+  cashAmount     Float      @default(0)
+  upiAmount      Float      @default(0)
+  cardAmount     Float      @default(0)
+  upiRef         String?
+  cardRef        String?
+  status         String     @default("PAID") // PAID, CANCELLED, REFUNDED
+  tokenNumber    Int?
+  notes          String?
+  kotPrinted     Boolean    @default(false)
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+}
+
+model BillItem {
+  id         String  @id @default(cuid())
+  billId     String
+  bill       Bill    @relation(fields: [billId], references: [id], onDelete: Cascade)
+  productId  String?
+  product    Product? @relation(fields: [productId], references: [id])
+  name       String
+  quantity   Float
+  rate       Float
+  amount     Float
+  gstPercent Float   @default(5.0)
+  gstAmount  Float   @default(0)
+  cgst       Float   @default(0)
+  sgst       Float   @default(0)
+}
+
+model InventoryItem {
+  id             String               @id @default(cuid())
+  productId      String               @unique
+  product        Product              @relation(fields: [productId], references: [id])
+  currentStock   Float                @default(0)
+  unit           String               @default("pcs") // pcs, kg, litre, bottle
+  lowStockAlert  Float                @default(10)
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+  transactions   InventoryTransaction[]
+}
+
+model InventoryTransaction {
+  id              String        @id @default(cuid())
+  inventoryItemId String
+  inventoryItem   InventoryItem @relation(fields: [inventoryItemId], references: [id])
+  type            String        // IN, OUT, ADJUSTMENT
+  quantity        Float
+  previousStock   Float
+  newStock        Float
+  reason          String?
+  reference       String?
+  createdAt       DateTime      @default(now())
+  createdBy       String?
+}
+
+model Settings {
+  id              String   @id @default(cuid())
+  key             String   @unique
+  value           String
+  updatedAt       DateTime @updatedAt
+}
+
+model ActivityLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id])
+  action    String
+  entity    String?
+  entityId  String?
+  details   String?
+  ip        String?
+  createdAt DateTime @default(now())
+}
+
+model DailyCounter {
+  id      String @id @default(cuid())
+  date    String @unique // YYYY-MM-DD
+  counter Int    @default(0)
+}
